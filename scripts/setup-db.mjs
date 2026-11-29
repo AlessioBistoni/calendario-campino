@@ -17,7 +17,7 @@ try {
       throw new Error("Imposta ADMIN_USERNAME e ADMIN_PASSWORD (obbligatoria, massimo 128 caratteri).");
     }
     await client.query(
-      "INSERT INTO accounts (username, password_hash) VALUES ($1, $2)",
+      "INSERT INTO accounts (username, password_hash, access_role) VALUES ($1, $2, 'admin')",
       [ADMIN_USERNAME, await hashPassword(ADMIN_PASSWORD)],
     );
   }

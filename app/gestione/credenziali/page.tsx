@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { RoleForm } from "@/components/event-fields";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -10,7 +12,8 @@ export const metadata: Metadata = { title: "Account" };
 
 export default async function Accounts() {
   const account = await requireAccount();
-  const members = await db().query<{ id: string; username: string }>("SELECT id, username FROM accounts ORDER BY lower(username), id");
+  if (account.access_role !== "admin") redirect("/");
+  const members = await db().query<{ id: string; username: string; access_role: string }>("SELECT id, username, access_role FROM accounts ORDER BY lower(username), id");
   return (
     <>
       <Header admin />
@@ -23,6 +26,7 @@ export default async function Accounts() {
             {members.rows.map((member) => (
               <li key={member.id}>
                 <span className="member-name">{member.username}{member.id === account.id && <small>Il tuo account</small>}</span>
+                <RoleForm id={member.id} role={member.access_role} />
                 <DeleteMemberForm id={member.id} username={member.username} />
               </li>
             ))}

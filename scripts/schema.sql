@@ -50,3 +50,32 @@ CREATE TABLE IF NOT EXISTS events (
   event_type text NOT NULL CHECK (event_type IN ('Compleanno', 'Evento CVA', 'Evento esterno')),
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- One-time role assignment; subsequent startups preserve administrator choices.
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='accounts' AND column_name='access_role') THEN
+    ALTER TABLE accounts ADD COLUMN access_role text NOT NULL DEFAULT 'viewer' CHECK (access_role IN ('admin','viewer'));
+    UPDATE accounts SET access_role='admin' WHERE lower(username) IN ('alessio','filippo');
+    IF NOT EXISTS (SELECT 1 FROM accounts WHERE access_role='admin') THEN
+      UPDATE accounts SET access_role='admin' WHERE id=(SELECT id FROM accounts ORDER BY username LIMIT 1);
+    END IF;
+  END IF;
+END $$;
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS phone text NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS description text NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS start_time time;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS end_time time;
+ALTER TABLE events ADD COLUMN IF NOT EXISTS amount_cents integer NOT NULL DEFAULT 0 CHECK (amount_cents >= 0);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS deposit_cents integer NOT NULL DEFAULT 0 CHECK (deposit_cents >= 0 AND deposit_cents <= amount_cents);
+ALTER TABLE events ADD COLUMN IF NOT EXISTS paid_at timestamptz;
+ALTER TABLE events DROP CONSTRAINT IF EXISTS events_event_type_check;
+UPDATE events SET event_type='Altro', description=CASE WHEN description='' THEN 'Evento esterno' ELSE description END WHERE event_type='Evento esterno';
+ALTER TABLE events ADD CONSTRAINT events_event_type_check CHECK (event_type IN ('Compleanno','Evento CVA','Laurea','Riunione','Cena','Altro','Milan club','Osteria Pierantonio','Riunione comitato terremoto','Consiglio di quartiere'));
+ALTER TABLE events DROP CONSTRAINT IF EXISTS events_booked_date_key;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='events_time_valid' AND conrelid='events'::regclass) THEN
+    ALTER TABLE events ADD CONSTRAINT events_time_valid CHECK ((start_time IS NULL AND end_time IS NULL) OR (start_time IS NOT NULL AND end_time IS NOT NULL AND start_time < end_time));
+    ALTER TABLE events ADD CONSTRAINT events_no_overlap EXCLUDE USING gist (tsrange(booked_date + coalesce(start_time, time '00:00'), booked_date + coalesce(end_time, time '24:00'), '[)') WITH &&);
+  END IF;
+END $$;

@@ -5,6 +5,8 @@ import { book, bookEvent, signIn, updateCredentials, addMember, deleteMember, de
 import { eventTypes, type BookingKind } from "@/lib/reservations";
 import { formatDay } from "@/lib/dates";
 
+import { Availability, FinanceFields } from "./event-fields";
+
 const initial: FormState = {};
 
 export function BookingForm({ today, kind = "campino" }: { today: string; kind?: BookingKind }) {
@@ -53,6 +55,17 @@ function BookingFields({ today, kind, onReset }: { today: string; kind: BookingK
           <span>{kind === "eventi" ? "Giorno dell’evento" : "Giorno della partita"}</span>
           <input id="booking-day" type="date" name="day" required min={today} max="9999-12-31" value={day} onChange={(event) => setDay(event.target.value)} />
         </label>
+        {kind === "eventi" && <>
+          <Availability day={day} />
+          <div className="event-time-fields">
+            <label className="field"><span>Ora inizio</span><input type="time" name="start" required /></label>
+            <label className="field"><span>Ora fine</span><input type="time" name="end" required /></label>
+          </div>
+          <small>Inizio e fine devono essere nella stessa giornata. Non sono ammesse sovrapposizioni.</small>
+          <label className="field"><span>Numero di telefono</span><input name="phone" type="tel" autoComplete="tel" required minLength={6} maxLength={30} /></label>
+          <label className="field"><span>Descrizione {eventType === "Altro" ? "(obbligatoria)" : "(facoltativa)"}</span><textarea name="description" rows={3} maxLength={2000} required={eventType === "Altro"} /></label>
+          <FinanceFields />
+        </>}
         {state.error && <p className="form-error" role="alert">{state.error}</p>}
         <button className="button primary full" disabled={pending}>
           {pending ? "Salvataggio…" : kind === "eventi" ? "Prenota evento" : "Prenota il campino"}
@@ -121,6 +134,7 @@ export function AddMemberForm() {
         <span>Password</span>
         <input name="password" type="password" required maxLength={128} autoComplete="new-password" />
       </label>
+      <label className="field"><span>Ruolo</span><select name="role" defaultValue="viewer"><option value="viewer">Normale · sola lettura e download</option><option value="admin">Amministratore</option></select></label>
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
       {state.success && <p className="form-success" role="status">{state.success}</p>}
       <button className="button primary full" disabled={pending}>{pending ? "Creazione…" : "Aggiungi membro"}</button>

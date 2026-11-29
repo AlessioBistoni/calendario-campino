@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Campino",
-    short_name: "Campino",
+    name: "Prenotazioni CVA",
+    short_name: "Prenotazioni CVA",
     description: "Prenotazioni del campino e degli eventi.",
     start_url: "/",
     scope: "/",

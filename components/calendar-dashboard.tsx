@@ -1,3 +1,4 @@
+import { EventFinanceForm, EventTimesForm } from "./event-fields";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, KeyRound } from "lucide-react";
 import { DeleteBookingForm } from "@/components/forms";
@@ -9,7 +10,8 @@ import { setPayment } from "@/app/actions";
 import { managementPath, type BookingKind } from "@/lib/reservations";
 
 export async function CalendarDashboard({ monthQuery, kind = "campino" }: { monthQuery?: string; kind?: BookingKind }) {
-  await requireAccount();
+  const account = await requireAccount();
+  const canEdit = account.access_role === "admin";
   const mese = monthQuery;
   const events = kind === "eventi";
   const path = managementPath(kind);
@@ -19,19 +21,20 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
   const previous = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
   const bookings = await getBookings(month, kind);
-  const byDay = new Map(bookings.map((booking) => [booking.day, booking]));
+  const byDay = new Map<string, Booking[]>();
+  for (const booking of bookings) byDay.set(booking.day, [...(byDay.get(booking.day) ?? []), booking]);
   const sum = totals(bookings);
   const label = formatMonth(month);
 
   return (
     <div className={events ? "event-theme" : undefined}>
-      <Header admin section={kind} />
+      <Header admin section={kind} readOnly={!canEdit} />
       <main className="dashboard">
         <div className="dashboard-heading">
           <h1>{events ? "Gestione eventi" : "Gestione campino"}</h1>
           <div className="dashboard-actions">
-            <a className="button primary" href={events ? `${path}/prenotazioni.png` : "/gestione/bilancio"}><Download size={17} aria-hidden /> {events ? "Scarica resoconto PNG" : "Scarica incassi"}</a>
-            <Link className="button secondary" href="/gestione/credenziali"><KeyRound size={16} aria-hidden /> Account</Link>
+            <a className="button primary" href={events ? `/gestione/anteprima?sezione=eventi&tipo=resoconto&mese=${month}` : "/gestione/bilancio"}><Download size={17} aria-hidden /> {events ? "Scarica resoconto PNG" : "Scarica incassi"}</a>
+            {canEdit && <Link className="button secondary" href="/gestione/credenziali"><KeyRound size={16} aria-hidden /> Account</Link>}
           </div>
         </div>
         <div className={events ? "stats event-stats" : "stats"} aria-label="Riepilogo del mese">
@@ -43,6 +46,11 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
             </>
           )}
         </div>
+        {events && <div className="stats" aria-label="Pagamenti CVA del mese">
+          <div className="stat"><span>Acconti ricevuti</span><strong>{euro(bookings.reduce((sum, b) => sum + b.deposit_cents, 0))}</strong></div>
+          <div className="stat"><span>Incassato (acconti inclusi)</span><strong>{euro(bookings.reduce((sum, b) => sum + (b.paid ? b.amount_cents : b.deposit_cents), 0))}</strong></div>
+          <div className="stat"><span>Saldo da incassare</span><strong>{euro(bookings.reduce((sum, b) => sum + (b.paid ? 0 : b.amount_cents - b.deposit_cents), 0))}</strong></div>
+        </div>}
         <section className="calendar panel" aria-labelledby="calendar-heading">
           <div className="panel-heading">
             <h2 id="calendar-heading">{label}</h2>
@@ -55,22 +63,22 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
           <div className="calendar-grid">
             {weekdays.map((day) => <span className="weekday" key={day}>{day}</span>)}
             {calendarDays(month).map(({ date, day }) => {
-              const booking = byDay.get(date);
+              const dayBookings = byDay.get(date) ?? [];
               const inMonth = date.slice(0, 7) === month;
               return (
                 <div className={`calendar-cell${inMonth ? "" : " outside"}${date === today ? " today" : ""}`} key={date}>
                   <time dateTime={date} aria-current={date === today ? "date" : undefined}>{day}</time>
-                  {booking && (
-                    <a className={`calendar-booking ${events ? "event-booking" : booking.paid ? "paid" : "unpaid"}`} href={`#partita-${booking.id}`} aria-label={`${formatDay(date)}, ${booking.name}, ${booking.event_type ?? (booking.paid ? "pagato" : "da pagare")}`}>
-                      <span className="dot" aria-hidden /><span>{booking.name}{booking.event_type && <small>{booking.event_type}</small>}</span>
+                  {dayBookings.map(booking => (
+                    <a key={booking.id} className={`calendar-booking ${events ? "event-booking" : booking.paid ? "paid" : "unpaid"}`} href={`#partita-${booking.id}`} aria-label={`${formatDay(date)}, ${booking.name}, ${booking.event_type ?? (booking.paid ? "pagato" : "da pagare")}`}>
+                      <span className="dot" aria-hidden /><span>{booking.start_time && `${booking.start_time.slice(0,5)} `}{booking.name}{booking.event_type && <small>{booking.event_type}</small>}</span>
                     </a>
-                  )}
+                  ))}
                 </div>
               );
             })}
           </div>
           <div className="calendar-export">
-            <a className="button secondary" href={`${path}/calendario.png?mese=${month}`} download={`calendario-${kind}-${month}.png`}><Download size={17} aria-hidden /> Scarica calendario PNG</a>
+            <a className="button secondary" href={`/gestione/anteprima?sezione=${kind}&mese=${month}`}><Download size={17} aria-hidden /> Scarica calendario PNG</a>
           </div>
           {!events && <div className="legend">
             <span className="paid"><span className="dot" /> Pagato</span>
@@ -79,7 +87,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
         </section>
         <section className="panel list-panel" aria-labelledby="bookings-heading">
           <div className="panel-heading"><h2 id="bookings-heading">Prenotazioni del mese</h2></div>
-          {bookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} />)}</ul>
+          {bookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} canEdit={canEdit} />)}</ul>
             : <p className="empty-state">Nessuna prenotazione per questo mese.</p>}
         </section>
       </main>
@@ -87,13 +95,25 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
   );
 }
 
-function BookingRow({ booking, kind }: { booking: Booking; kind: BookingKind }) {
+function BookingRow({ booking, kind, canEdit }: { booking: Booking; kind: BookingKind; canEdit: boolean }) {
   return (
     <li id={`partita-${booking.id}`}>
       <div className="booking-person">
         <strong>{booking.name}</strong>
         {booking.event_type && <span className="event-type-label">{booking.event_type}</span>}
         <time dateTime={booking.day}>{formatDay(booking.day)}</time>
+        {kind === "eventi" && <>
+          <span>{booking.start_time ? `${booking.start_time.slice(0,5)}–${booking.end_time?.slice(0,5)}` : "Giornata intera · orario da definire"}</span>
+          {booking.phone && <a href={`tel:${booking.phone.replace(/[^+\d]/g, "")}`}>{booking.phone}</a>}
+          {booking.description && <p className="event-description">{booking.description}</p>}
+          <dl className="event-money">
+            <div><dt>Prezzo</dt><dd>{euro(booking.amount_cents)}</dd></div>
+            <div><dt>Acconto ricevuto</dt><dd>{booking.deposit_cents > 0 ? `Sì · ${euro(booking.deposit_cents)}` : "No"}</dd></div>
+            <div><dt>Pagato interamente</dt><dd>{booking.paid ? "Sì" : "No"}</dd></div>
+            <div><dt>Saldo da versare</dt><dd>{euro(booking.paid ? 0 : booking.amount_cents - booking.deposit_cents)}</dd></div>
+          </dl>
+          {canEdit && <><EventTimesForm booking={booking} /><EventFinanceForm booking={booking} /></>}
+        </>}
       </div>
       {kind === "campino" && (
         <>
@@ -101,14 +121,14 @@ function BookingRow({ booking, kind }: { booking: Booking; kind: BookingKind }) 
           <span className={`payment-label ${booking.paid ? "paid" : "unpaid"}`}><span className="dot" />{booking.paid ? "Pagato" : "Da pagare"}</span>
         </>
       )}
-      <div className="booking-controls">
+      {canEdit && <div className="booking-controls">
         {kind === "campino" && <form action={setPayment.bind(null, booking.id, !booking.paid)}>
           <button className="button secondary" aria-label={`${booking.paid ? "Annulla pagamento" : "Segna come pagato"} per ${booking.name}`}>
             {booking.paid ? "Annulla pagamento" : "Segna come pagato"}
           </button>
         </form>}
         <DeleteBookingForm id={booking.id} name={booking.name} day={booking.day} kind={kind} />
-      </div>
+      </div>}
     </li>
   );
 }

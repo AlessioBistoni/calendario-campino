@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Campino · Prenota", template: "%s · Campino" },
+  title: { default: "Prenotazioni CVA", template: "%s · Prenotazioni CVA" },
   description: "Prenota il campino o un evento scegliendo nome e giorno.",
-  applicationName: "Campino",
+  applicationName: "Prenotazioni CVA",
   robots: { index: false, follow: false },
-  appleWebApp: { capable: true, title: "Campino", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Prenotazioni CVA", statusBarStyle: "default" },
   icons: {
     icon: "/icon-192.png",
     apple: "/apple-touch-icon.png",

@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 
-type Account = { username: string; revision: number; id: string };
+type Account = { username: string; revision: number; id: string; access_role: "admin" | "viewer" };
 
 const cookieName = process.env.NODE_ENV === "production" ? "__Host-campino_access" : "campino_access";
 const sessionSeconds = 60 * 60 * 24 * 7;
@@ -16,7 +16,7 @@ export async function currentAccount() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const result = await db().query<Account>(
-    `SELECT accounts.username, accounts.revision, accounts.id
+    `SELECT accounts.username, accounts.revision, accounts.id, accounts.access_role
      FROM accounts JOIN sessions ON sessions.account_id = accounts.id AND sessions.revision = accounts.revision
      WHERE token_hash = $1 AND expires_at > now()`,
     [digest(token)],
@@ -59,4 +59,10 @@ export async function endSession() {
     path: "/",
     maxAge: 0,
   });
+}
+
+export async function requireAdmin() {
+  const account = await requireAccount();
+  if (account.access_role !== "admin") throw new Error("Accesso riservato agli amministratori.");
+  return account;
 }

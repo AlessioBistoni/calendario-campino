@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createSession, endSession, requireAccount } from "@/lib/auth";
+import { createSession, endSession, requireAccount, requireAdmin } from "@/lib/auth";
+import { eventFinance, validTimes } from "@/lib/event-fields";
 import { db } from "@/lib/db";
 import { allowPasswordAttempt } from "@/lib/auth-limits";
 import { managementPath, validEventType, type BookingKind, type EventType } from "@/lib/reservations";
@@ -25,7 +26,7 @@ export async function bookEvent(_state: FormState, form: FormData): Promise<Form
 }
 
 async function reserve(kind: BookingKind, form: FormData): Promise<FormState> {
-  const account = await requireAccount();
+  const account = await requireAdmin();
   const eventType = field(form, "eventType");
   if (kind === "eventi" && !validEventType(eventType)) return { error: "Seleziona una tipologia di evento." };
   const name = field(form, "name").trim().replace(/\s+/gu, " ");
@@ -34,22 +35,34 @@ async function reserve(kind: BookingKind, form: FormData): Promise<FormState> {
     return { error: "Inserisci un nome valido da 2 a 80 caratteri." };
   }
   if (!validDate(day) || day < todayInRome()) return { error: "Scegli una data da oggi in poi." };
+  const phone = field(form, "phone").trim();
+  const description = field(form, "description").trim();
+  const start = field(form, "start");
+  const end = field(form, "end");
+  const finance = kind === "eventi" ? eventFinance(form) : null;
+  if (kind === "eventi") {
+    if (!/^[+\d ()-]{6,30}$/.test(phone) || phone.replace(/\D/g, "").length < 6) return { error: "Inserisci un numero di telefono valido." };
+    if (description.length > 2000 || (eventType === "Altro" && !description)) return { error: "Per Altro specifica l’evento nella descrizione (massimo 2000 caratteri)." };
+    if (!validTimes(start, end)) return { error: "Inserisci inizio e fine: la fine deve essere successiva all’inizio nella stessa giornata." };
+    if (!finance) return { error: "Controlla prezzo e acconto: l’acconto ricevuto deve essere maggiore di zero e non superare il prezzo." };
+  }
   try {
     const result = kind === "eventi"
       ? await db().query(
-          `INSERT INTO events (name, booked_date, event_type)
-           SELECT $1, $2::date, $3 FROM accounts WHERE id = $4 AND revision = $5
-           ON CONFLICT (booked_date) DO NOTHING`,
-          [name, day, eventType, account.id, account.revision],
+          `INSERT INTO events (name, booked_date, event_type, phone, description, start_time, end_time, amount_cents, deposit_cents, paid_at)
+           SELECT $1, $2::date, $3, $6, $7, $8::time, $9::time, $10, $11, CASE WHEN $12 THEN now() ELSE NULL END
+           FROM accounts WHERE id = $4 AND revision = $5 AND access_role='admin'`,
+          [name, day, eventType, account.id, account.revision, phone, description, start, end, finance!.amount, finance!.deposit, finance!.paid],
         )
       : await db().query(
           `INSERT INTO bookings (name, booked_date)
-           SELECT $1, $2::date FROM accounts WHERE id = $3 AND revision = $4
+           SELECT $1, $2::date FROM accounts WHERE id = $3 AND revision = $4 AND access_role='admin'
            ON CONFLICT (booked_date) DO NOTHING`,
           [name, day, account.id, account.revision],
         );
     if (!result.rowCount) return { error: "Data non disponibile. Scegli un altro giorno o accedi di nuovo." };
   } catch (error) {
+    if ((error as { code?: string }).code === "23P01") return { error: "Il CVA è già prenotato in questo intervallo. Scegli un altro orario." };
     console.error("Salvataggio prenotazione", error instanceof Error ? error.name : "Errore");
     return { error: "Salvataggio non riuscito. Riprova tra poco." };
   }
@@ -120,17 +133,17 @@ export async function updateCredentials(_state: FormState, form: FormData): Prom
 }
 
 export async function addMember(_state: FormState, form: FormData): Promise<FormState> {
-  const account = await requireAccount();
+  const account = await requireAdmin();
   const username = field(form, "username").trim();
   const password = field(form, "password");
   if (!validUsername(username)) return { error: "Usa 3–40 caratteri tra lettere, numeri, punti, trattini e underscore." };
   if (!validPassword(password)) return { error: "Inserisci una password di massimo 128 caratteri." };
   try {
     const result = await db().query(
-      `INSERT INTO accounts (username, password_hash)
-       SELECT $1, $2 FROM accounts WHERE id = $3 AND revision = $4
+      `INSERT INTO accounts (username, password_hash, access_role)
+       SELECT $1, $2, $5 FROM accounts WHERE id = $3 AND revision = $4 AND access_role='admin'
        ON CONFLICT (username) DO NOTHING RETURNING id`,
-      [username, await hashPassword(password), account.id, account.revision],
+      [username, await hashPassword(password), account.id, account.revision, field(form, "role") === "admin" ? "admin" : "viewer"],
     );
     if (!result.rowCount) return { error: "Nome utente già in uso oppure sessione scaduta." };
   } catch {
@@ -141,21 +154,21 @@ export async function addMember(_state: FormState, form: FormData): Promise<Form
 }
 
 export async function deleteMember(id: string, _state: FormState, _form: FormData): Promise<FormState> {
-  const account = await requireAccount();
+  const account = await requireAdmin();
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Account non valido." };
   const client = await db().connect();
   try {
     await client.query("BEGIN");
     await client.query("SELECT pg_advisory_xact_lock(53800921)");
-    const active = await client.query("SELECT 1 FROM accounts WHERE id = $1 AND revision = $2 FOR UPDATE", [account.id, account.revision]);
+    const active = await client.query("SELECT 1 FROM accounts WHERE id = $1 AND revision = $2 AND access_role='admin' FOR UPDATE", [account.id, account.revision]);
     if (!active.rowCount) {
       await client.query("ROLLBACK");
       return { error: "Sessione scaduta. Accedi di nuovo." };
     }
-    const count = await client.query<{ count: number }>("SELECT count(*)::int AS count FROM accounts");
-    if (count.rows[0].count <= 1) {
+    const count = await client.query<{ count: number }>("SELECT count(*)::int AS count FROM accounts WHERE access_role='admin' AND id <> $1", [id]);
+    if (count.rows[0].count === 0) {
       await client.query("ROLLBACK");
-      return { error: "Deve rimanere almeno un membro per accedere alla webapp." };
+      return { error: "Deve rimanere almeno un amministratore." };
     }
     await client.query("DELETE FROM accounts WHERE id = $1", [id]);
     await client.query("COMMIT");
@@ -174,11 +187,11 @@ export async function deleteMember(id: string, _state: FormState, _form: FormDat
 }
 
 export async function setPayment(id: string, paid: boolean) {
-  const account = await requireAccount();
+  const account = await requireAdmin();
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id) || typeof paid !== "boolean") return;
   await db().query(
     `UPDATE bookings SET paid_at = CASE WHEN $2 THEN coalesce(paid_at, now()) ELSE NULL END
-     WHERE id = $1 AND EXISTS (SELECT 1 FROM accounts WHERE id = $3 AND revision = $4)`,
+     WHERE id = $1 AND EXISTS (SELECT 1 FROM accounts WHERE id = $3 AND revision = $4 AND access_role='admin')`,
     [id, paid, account.id, account.revision],
   );
   revalidatePath("/gestione");
@@ -193,13 +206,13 @@ export async function deleteEvent(id: string, _state: FormState, _form: FormData
 }
 
 async function deleteReservation(kind: BookingKind, id: string): Promise<FormState> {
-  const account = await requireAccount();
+  const account = await requireAdmin();
   const table = kind === "eventi" ? "events" : "bookings";
   if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Prenotazione non valida." };
   try {
     await db().query(
       `DELETE FROM ${table} WHERE id = $1
-       AND EXISTS (SELECT 1 FROM accounts WHERE id = $2 AND revision = $3)`,
+       AND EXISTS (SELECT 1 FROM accounts WHERE id = $2 AND revision = $3 AND access_role='admin')`,
       [id, account.id, account.revision],
     );
   } catch {
@@ -207,4 +220,49 @@ async function deleteReservation(kind: BookingKind, id: string): Promise<FormSta
   }
   revalidatePath(managementPath(kind));
   return { success: "Prenotazione eliminata." };
+}
+
+export async function updateEventFinance(id: string, _state: FormState, form: FormData): Promise<FormState> {
+  const account = await requireAdmin();
+  const finance = eventFinance(form);
+  if (!finance || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Controlla prezzo e acconto. L’acconto non può superare il prezzo." };
+  const result = await db().query(`UPDATE events SET amount_cents=$2, deposit_cents=$3, paid_at=CASE WHEN $4 THEN coalesce(paid_at,now()) ELSE NULL END WHERE id=$1 AND EXISTS (SELECT 1 FROM accounts WHERE id=$5 AND revision=$6 AND access_role='admin')`, [id, finance.amount, finance.deposit, finance.paid, account.id, account.revision]);
+  if (!result.rowCount) return { error: "Prenotazione non disponibile." };
+  revalidatePath("/gestione/eventi");
+  return { success: "Prezzo e pagamenti aggiornati." };
+}
+
+export async function updateMemberRole(id: string, _state: FormState, form: FormData): Promise<FormState> {
+  const account = await requireAdmin();
+  const role = field(form, "role");
+  if (!["admin","viewer"].includes(role) || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Ruolo non valido." };
+  const client = await db().connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(53800921)");
+    const active = await client.query("SELECT 1 FROM accounts WHERE id=$1 AND revision=$2 AND access_role='admin' FOR UPDATE", [account.id,account.revision]);
+    if (!active.rowCount) throw new Error("Sessione scaduta");
+    const other = await client.query("SELECT 1 FROM accounts WHERE access_role='admin' AND id<>$1", [id]);
+    if (role === "viewer" && !other.rowCount) { await client.query("ROLLBACK"); return { error: "Deve rimanere almeno un amministratore." }; }
+    await client.query("UPDATE accounts SET access_role=$2, revision=revision+1 WHERE id=$1 AND access_role<>$2", [id,role]);
+    await client.query("COMMIT");
+  } catch { await client.query("ROLLBACK"); return { error: "Modifica non riuscita." }; }
+  finally { client.release(); }
+  revalidatePath("/gestione/credenziali");
+  return { success: "Ruolo aggiornato. Il membro dovrà accedere nuovamente." };
+}
+
+export async function updateEventTimes(id: string, _state: FormState, form: FormData): Promise<FormState> {
+  const account = await requireAdmin();
+  const start = field(form, "start"), end = field(form, "end");
+  if (!validTimes(start, end) || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Indica un intervallo valido nella stessa giornata." };
+  try {
+    const result = await db().query("UPDATE events SET start_time=$2::time, end_time=$3::time WHERE id=$1 AND EXISTS (SELECT 1 FROM accounts WHERE id=$4 AND revision=$5 AND access_role='admin')", [id,start,end,account.id,account.revision]);
+    if (!result.rowCount) return { error: "Prenotazione non disponibile." };
+  } catch(error) {
+    if ((error as {code?: string}).code === "23P01") return { error: "Orario sovrapposto a un’altra prenotazione." };
+    return { error: "Salvataggio non riuscito." };
+  }
+  revalidatePath("/gestione/eventi");
+  return { success: "Orario aggiornato." };
 }

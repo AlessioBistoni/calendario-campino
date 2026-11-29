@@ -7,11 +7,12 @@ export function calendarImage(month: string, bookings: Booking[], kind: BookingK
   const events = kind === "eventi";
   const color = events ? "#573049" : "#17263d";
   const days = calendarDays(month);
-  const byDay = new Map(bookings.map((booking) => [booking.day, booking]));
+  const byDay = new Map<string, Booking[]>();
+  for (const booking of bookings) byDay.set(booking.day, [...(byDay.get(booking.day) ?? []), booking]);
   const weeks = Array.from({ length: days.length / 7 }, (_, index) => days.slice(index * 7, index * 7 + 7));
   // Allow even 80-character unbroken names to wrap without clipping.
-  const rowHeights = weeks.map((week) => Math.max(124, ...week.map(({ date }) =>
-    68 + Math.ceil(Array.from(byDay.get(date)?.name ?? "").length / 8) * 28 + (byDay.get(date)?.event_type ? 40 : 0),
+  const rowHeights = weeks.map(week => Math.max(124, ...week.map(({date}) =>
+    68 + (byDay.get(date) ?? []).reduce((sum, booking) => sum + Math.ceil(Array.from(booking.name).length / 8) * 28 + (booking.event_type ? Math.ceil(booking.event_type.length / 16) * 24 + 16 : 0) + (events ? 40 : 0) + 16, 0)
   )));
   const title = formatMonth(month);
   const height = 230 + rowHeights.reduce((sum, value) => sum + value, 0);
@@ -28,14 +29,16 @@ export function calendarImage(month: string, bookings: Booking[], kind: BookingK
       {weeks.map((week, index) => (
         <div key={index} style={{ display: "flex", height: rowHeights[index] }}>
           {week.map(({ date, day }) => {
-            const booking = byDay.get(date);
-            const name = booking?.name;
+            const dayBookings = byDay.get(date) ?? [];
             const inMonth = date.slice(0, 7) === month;
             return (
-              <div key={date} style={{ display: "flex", flexDirection: "column", width: 240, padding: 16, border: "1px solid #dde2ea", background: name ? (events ? "#f4edf1" : "#edf0f5") : inMonth ? "#ffffff" : "#f9fafc", color: inMonth ? "#181d27" : "#737e8c" }}>
+              <div key={date} style={{ display: "flex", flexDirection: "column", width: 240, padding: 16, border: "1px solid #dde2ea", background: dayBookings.length ? (events ? "#f4edf1" : "#edf0f5") : inMonth ? "#ffffff" : "#f9fafc", color: inMonth ? "#181d27" : "#737e8c" }}>
                 <span style={{ fontSize: 26, fontWeight: 700, marginBottom: 12 }}>{day}</span>
-                {name && <span style={{ fontSize: 22, lineHeight: "28px", wordBreak: "break-all", color }}>{name}</span>}
-                {booking?.event_type && <span style={{ fontSize: 18, lineHeight: "24px", marginTop: 8, color }}>{booking.event_type}</span>}
+                {dayBookings.map(booking => <div key={booking.id} style={{display: "flex", flexDirection: "column", marginBottom: 16}}>
+                  {events && <span style={{fontSize: 18, marginBottom: 8, color}}>{booking.start_time ? `${booking.start_time.slice(0,5)}–${booking.end_time?.slice(0,5)}` : "Giornata intera"}</span>}
+                  <span style={{fontSize: 22, lineHeight: "28px", wordBreak: "break-all", color}}>{booking.name}</span>
+                  {booking.event_type && <span style={{fontSize: 18, lineHeight: "24px", marginTop: 8, color}}>{booking.event_type}</span>}
+                </div>)}
               </div>
             );
           })}

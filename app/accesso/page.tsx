@@ -15,7 +15,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <Header login />
       <main className="public-main">
         <section className="form-section" aria-labelledby="login-heading">
-          <h1 id="login-heading">Accedi a Campino</h1>
+          <h1 id="login-heading">Accedi a Prenotazioni CVA</h1>
           {aggiornato === "1" && <p className="form-success" role="status">Credenziali aggiornate. Accedi per continuare.</p>}
           <LoginForm />
         </section>
