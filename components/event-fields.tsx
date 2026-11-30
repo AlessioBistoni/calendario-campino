@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useState } from "react";
 import { updateEventFinance, updateMemberRole, updateEventTimes } from "@/app/actions";
 import type { Booking } from "@/lib/bookings";
 import { euro } from "@/lib/dates";
@@ -29,27 +29,6 @@ export function EventFinanceForm({ booking }: { booking: Booking }) {
 export function RoleForm({ id, role }: { id: string; role: string }) {
   const [state, action, pending] = useActionState(updateMemberRole.bind(null, id), {});
   return <form action={action} className="stack"><label className="field"><span>Ruolo</span><select name="role" defaultValue={role}><option value="admin">Amministratore</option><option value="viewer">Normale · sola lettura</option></select></label><button className="button secondary" disabled={pending}>Salva ruolo</button>{state.error && <p role="alert">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}</form>;
-}
-
-type Slot = { id: string; name: string; event_type: string; start_time: string | null; end_time: string | null };
-export function Availability({ day }: { day: string }) {
-  const [slots, setSlots] = useState<Slot[]>([]);
-  const [status, setStatus] = useState("Seleziona un giorno per verificare il CVA.");
-  useEffect(() => {
-    const controller = new AbortController();
-    setSlots([]);
-    if (!day) { setStatus("Seleziona un giorno per verificare il CVA."); return; }
-    setStatus("Ricerca prenotazioni…");
-    fetch(`/gestione/eventi/disponibilita?giorno=${encodeURIComponent(day)}`, { signal: controller.signal, cache: "no-store" }).then(async response => {
-      if (!response.ok || !response.headers.get("content-type")?.includes("application/json")) throw Error();
-      const result: Slot[] = await response.json();
-      if (controller.signal.aborted) return;
-      setSlots(result);
-      setStatus(result.length ? "Orari già prenotati" : "Nessuna prenotazione: giornata disponibile.");
-    }).catch(() => { if (!controller.signal.aborted) setStatus("Verifica non disponibile. Riprova selezionando la data."); });
-    return () => controller.abort();
-  }, [day]);
-  return <div className="availability"><strong>Disponibilità CVA</strong><p role="status">{status}</p><ul>{slots.map(slot => <li key={slot.id}><strong>{slot.start_time ? `${slot.start_time.slice(0,5)}–${slot.end_time?.slice(0,5)}` : "Giornata intera · orario da definire"}</strong><span>{slot.name} · {slot.event_type}</span></li>)}</ul>{slots.length > 0 && <small>Puoi prenotare gli intervalli liberi. Gli eventi adiacenti sono consentiti.</small>}</div>;
 }
 
 export function EventTimesForm({booking}: {booking: Booking}) {

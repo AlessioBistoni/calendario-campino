@@ -5,7 +5,7 @@ import { book, bookEvent, signIn, updateCredentials, addMember, deleteMember, de
 import { eventTypes, type BookingKind } from "@/lib/reservations";
 import { formatDay } from "@/lib/dates";
 
-import { Availability, FinanceFields } from "./event-fields";
+import { FinanceFields } from "./event-fields";
 
 const initial: FormState = {};
 
@@ -56,7 +56,6 @@ function BookingFields({ today, kind, onReset }: { today: string; kind: BookingK
           <input id="booking-day" type="date" name="day" required min={today} max="9999-12-31" value={day} onChange={(event) => setDay(event.target.value)} />
         </label>
         {kind === "eventi" && <>
-          <Availability day={day} />
           <div className="event-time-fields">
             <label className="field"><span>Ora inizio</span><input type="time" name="start" required /></label>
             <label className="field"><span>Ora fine</span><input type="time" name="end" required /></label>

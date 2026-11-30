@@ -60,6 +60,11 @@ try{
  const readOnly=(await page(dashboard,viewer.cookie)).text;assert.ok(!readOnly.includes('Salva pagamenti'));assert.ok(!readOnly.includes('Elimina prenotazione'));assert.ok(!readOnly.includes('href="/gestione/credenziali"'));
  assert.equal((await page('/eventi',viewer.cookie)).response.headers.get('location'),'/gestione/eventi');
  assert.equal((await page('/gestione/credenziali',viewer.cookie)).response.headers.get('location'),'/');
+ const searched=(await page('/?giorno=2099-01-11',viewer.cookie)).text;
+ for(const name of ['Cerca disponibilità','Existing field','Test event','Adjacent','09:00','12:00'])assert.ok(searched.includes(name),name);
+ const free=(await page('/?giorno=2099-02-01',viewer.cookie)).text;assert.ok(free.includes('CVA libero per tutta la giornata'));assert.ok(free.includes('Nessuna prenotazione per questa data'));
+ assert.ok((await page('/?giorno=bad',viewer.cookie)).text.includes('Inserisci una data valida'));
+ assert.ok(!(await page('/eventi',login.cookie)).text.includes('Disponibilità CVA'));
  const availability=await fetch(base+'/gestione/eventi/disponibilita?giorno=2099-01-11',{headers:{cookie:viewer.cookie}});assert.equal((await availability.json()).length,2);
  assert.equal((await page('/gestione/eventi/disponibilita?giorno=2099-01-11')).response.headers.get('location'),'/accesso');
  assert.match((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'yes',deposit:'75',paid:'no'},login.cookie)).text,/aggiornati/);
