@@ -81,3 +81,12 @@ DO $$ BEGIN
 END $$;
 
 ALTER TABLE events ADD COLUMN IF NOT EXISTS cleaning_booked boolean NOT NULL DEFAULT false;
+
+-- Support overnight reservations; range ends on the following date when needed.
+ALTER TABLE events DROP CONSTRAINT IF EXISTS events_time_valid;
+ALTER TABLE events ADD CONSTRAINT events_time_valid CHECK ((start_time IS NULL AND end_time IS NULL) OR (start_time IS NOT NULL AND end_time IS NOT NULL AND start_time <> end_time));
+ALTER TABLE events DROP CONSTRAINT IF EXISTS events_no_overlap;
+ALTER TABLE events ADD CONSTRAINT events_no_overlap EXCLUDE USING gist (
+  tsrange(booked_date + coalesce(start_time,time '00:00'),
+    booked_date + coalesce(end_time,time '24:00') + CASE WHEN end_time < start_time THEN interval '1 day' ELSE interval '0 days' END, '[)') WITH &&
+);

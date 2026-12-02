@@ -1,3 +1,4 @@
+import { bookingsByDay, eventTimeLabel, timeOnDay } from "@/lib/event-times";
 import { EventFinanceForm, EventTimesForm } from "./event-fields";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Download, KeyRound } from "lucide-react";
@@ -20,9 +21,9 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
   const month = typeof mese === "string" && validMonth(mese) ? mese : currentMonth;
   const previous = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
-  const bookings = await getBookings(month, kind);
-  const byDay = new Map<string, Booking[]>();
-  for (const booking of bookings) byDay.set(booking.day, [...(byDay.get(booking.day) ?? []), booking]);
+  const displayedBookings = await getBookings(month, kind, true);
+  const bookings = displayedBookings.filter(booking => booking.day.slice(0,7) === month);
+  const byDay = bookingsByDay(displayedBookings);
   const sum = totals(bookings);
   const label = formatMonth(month);
 
@@ -70,7 +71,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
                   <time dateTime={date} aria-current={date === today ? "date" : undefined}>{day}</time>
                   {dayBookings.map(booking => (
                     <a key={booking.id} className={`calendar-booking ${events ? "event-booking" : booking.paid ? "paid" : "unpaid"}`} href={`#partita-${booking.id}`} aria-label={`${formatDay(date)}, ${booking.name}, ${booking.event_type ?? (booking.paid ? "pagato" : "da pagare")}`}>
-                      <span className="dot" aria-hidden /><span>{booking.start_time && `${booking.start_time.slice(0,5)} `}{booking.name}{booking.event_type && <small>{booking.event_type}</small>}</span>
+                      <span className="dot" aria-hidden /><span>{booking.start_time && `${timeOnDay(booking,date)} `}{booking.name}{booking.event_type && <small>{booking.event_type}</small>}</span>
                     </a>
                   ))}
                 </div>
@@ -87,7 +88,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
         </section>
         <section className="panel list-panel" aria-labelledby="bookings-heading">
           <div className="panel-heading"><h2 id="bookings-heading">Prenotazioni del mese</h2></div>
-          {bookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} canEdit={canEdit} />)}</ul>
+          {displayedBookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{displayedBookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} canEdit={canEdit} />)}</ul>
             : <p className="empty-state">Nessuna prenotazione per questo mese.</p>}
         </section>
       </main>
@@ -103,7 +104,7 @@ function BookingRow({ booking, kind, canEdit }: { booking: Booking; kind: Bookin
         {booking.event_type && <span className="event-type-label">{booking.event_type}</span>}
         <time dateTime={booking.day}>{formatDay(booking.day)}</time>
         {kind === "eventi" && <>
-          <span>{booking.start_time ? `${booking.start_time.slice(0,5)}–${booking.end_time?.slice(0,5)}` : "Giornata intera · orario da definire"}</span>
+          <span>{eventTimeLabel(booking)}</span>
           {booking.phone && <a href={`tel:${booking.phone.replace(/[^+\d]/g, "")}`}>{booking.phone}</a>}
           {booking.description && <p className="event-description">{booking.description}</p>}
           <dl className="event-money">

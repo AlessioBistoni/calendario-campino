@@ -33,5 +33,14 @@ export function RoleForm({ id, role }: { id: string; role: string }) {
 
 export function EventTimesForm({booking}: {booking: Booking}) {
   const [state, action, pending] = useActionState(updateEventTimes.bind(null,booking.id), {});
-  return <details className="event-finance-edit"><summary>Modifica orario</summary><form action={action} className="stack"><div className="event-time-fields"><label className="field"><span>Ora inizio</span><input type="time" name="start" required defaultValue={booking.start_time?.slice(0,5)} /></label><label className="field"><span>Ora fine</span><input type="time" name="end" required defaultValue={booking.end_time?.slice(0,5)} /></label></div>{state.error && <p role="alert">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}<button className="button secondary" disabled={pending}>Salva orario</button></form></details>;
+  return <details className="event-finance-edit"><summary>Modifica orario</summary><form action={action} className="stack"><EventTimeFields booking={booking} />{state.error && <p role="alert">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}<button className="button secondary" disabled={pending}>Salva orario</button></form></details>;
+}
+
+export function EventTimeFields({ booking }: { booking?: Booking }) {
+  const [start,setStart] = useState(booking?.start_time?.slice(0,5) ?? "");
+  const [end,setEnd] = useState(booking?.end_time?.slice(0,5) ?? "");
+  return <><div className="event-time-fields">
+    <label className="field"><span>Ora inizio</span><input type="time" name="start" required value={start} onChange={event=>setStart(event.target.value)} /></label>
+    <label className="field"><span>Ora fine</span><input type="time" name="end" required value={end} onChange={event=>setEnd(event.target.value)} /></label>
+  </div><small role="status">{start && end && end < start ? `Termina alle ${end} del giorno successivo.` : "Se l’ora di fine precede l’inizio, l’evento termina il giorno dopo (es. 20:00–03:00)."}</small></>;
 }

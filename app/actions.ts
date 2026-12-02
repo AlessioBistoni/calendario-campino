@@ -43,7 +43,7 @@ async function reserve(kind: BookingKind, form: FormData): Promise<FormState> {
   if (kind === "eventi") {
     if (!/^[+\d ()-]{6,30}$/.test(phone) || phone.replace(/\D/g, "").length < 6) return { error: "Inserisci un numero di telefono valido." };
     if (description.length > 2000 || (eventType === "Altro" && !description)) return { error: "Per Altro specifica l’evento nella descrizione (massimo 2000 caratteri)." };
-    if (!validTimes(start, end)) return { error: "Inserisci inizio e fine: la fine deve essere successiva all’inizio nella stessa giornata." };
+    if (!validTimes(start, end)) return { error: "Inserisci orari validi e diversi. Se la fine precede l’inizio, si intende il giorno dopo." };
     if (!finance) return { error: "Controlla prezzo e acconto: l’acconto ricevuto deve essere maggiore di zero e non superare il prezzo." };
   }
   try {
@@ -255,7 +255,7 @@ export async function updateMemberRole(id: string, _state: FormState, form: Form
 export async function updateEventTimes(id: string, _state: FormState, form: FormData): Promise<FormState> {
   const account = await requireAdmin();
   const start = field(form, "start"), end = field(form, "end");
-  if (!validTimes(start, end) || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Indica un intervallo valido nella stessa giornata." };
+  if (!validTimes(start, end) || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Indica orari validi e diversi. La fine può essere il giorno dopo." };
   try {
     const result = await db().query("UPDATE events SET start_time=$2::time, end_time=$3::time WHERE id=$1 AND EXISTS (SELECT 1 FROM accounts WHERE id=$4 AND revision=$5 AND access_role='admin')", [id,start,end,account.id,account.revision]);
     if (!result.rowCount) return { error: "Prenotazione non disponibile." };

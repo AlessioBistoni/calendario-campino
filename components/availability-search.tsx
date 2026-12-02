@@ -1,17 +1,18 @@
+import { timeOnDay } from "@/lib/event-times";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatDay, validDate } from "@/lib/dates";
 import { requireAccount } from "@/lib/auth";
 
-type Event = { id: string; name: string; event_type: string; description: string; start_time: string | null; end_time: string | null };
+type Event = { day: string; id: string; name: string; event_type: string; description: string; start_time: string | null; end_time: string | null };
 
 export async function AvailabilitySearch({ day }: { day?: string }) {
   await requireAccount();
   const valid = !!day && validDate(day);
   const [campino, cva] = valid ? await Promise.all([
     db().query<{ id: string; name: string }>("SELECT id, name FROM bookings WHERE booked_date=$1 ORDER BY id", [day]),
-    db().query<Event>("SELECT id, name, event_type, description, start_time::text, end_time::text FROM events WHERE booked_date=$1 ORDER BY start_time NULLS FIRST, id", [day]),
+    db().query<Event>("SELECT id, booked_date::text AS day, name, event_type, description, start_time::text, end_time::text FROM events WHERE (booked_date=$1::date OR (booked_date=$1::date - 1 AND end_time < start_time AND end_time > time '00:00')) ORDER BY start_time NULLS FIRST, id", [day]),
   ]) : [null, null];
   return <section className="availability-search" aria-labelledby="availability-title">
     <h2 id="availability-title">Cerca disponibilità</h2>
@@ -33,7 +34,7 @@ export async function AvailabilitySearch({ day }: { day?: string }) {
         {cva.rows.length ? <>
           <p>{cva.rows.some(event => !event.start_time) ? "Occupato per l’intera giornata: orario ancora da definire." : "Occupato negli orari sotto indicati. Puoi prenotare solo intervalli senza sovrapposizioni."}</p>
           <ul>{cva.rows.map(event => <li key={event.id}>
-            <strong>{event.start_time ? `${event.start_time.slice(0,5)}–${event.end_time?.slice(0,5)}` : "Giornata intera"} · {event.event_type}</strong>
+            <strong>{timeOnDay(event, day!)} · {event.event_type}</strong>
             <span>{event.name}</span>
             {event.description && <p className="event-description">{event.description}</p>}
           </li>)}</ul>

@@ -50,7 +50,7 @@ try{
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-10'}),login.cookie)).text,/già prenotato/);
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-12',eventType:'Altro',description:''}),login.cookie)).text,/descrizione/);
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-12',deposit:'201'}),login.cookie)).text,/acconto/);
- assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-12',start:'12:00',end:'11:00'}),login.cookie)).text,/fine/);
+ assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-12',start:'12:00',end:'12:00'}),login.cookie)).text,/fine/);
  const race=await Promise.all(['Race1','Race2'].map(name=>action('/eventi','Prenota evento',make({day:'2099-01-12',name}),login.cookie)));
  assert.equal(race.filter(r=>r.text.includes('"booking"')).length,1);
  const countBefore=(await client.query('SELECT count(*)::int AS n FROM events')).rows[0].n;
@@ -88,6 +88,15 @@ try{
  await client.query("UPDATE accounts SET access_role='viewer' WHERE username='Filippo'");
  assert.match((await action('/gestione/credenziali','Salva ruolo',{role:'viewer'},login.cookie)).text,/almeno un amministratore/);
  assert.match((await action('/gestione/credenziali','Elimina Alessio',{},login.cookie)).text,/almeno un amministratore/);
+
+ assert.match((await action('/eventi','Prenota evento',make({day:'2099-01-31',name:'Overnight',start:'20:00',end:'03:00'}),login.cookie)).text,/"booking"/);
+ assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-01',start:'02:00',end:'04:00'}),login.cookie)).text,/già prenotato/);
+ assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-01',name:'After night',start:'03:00',end:'05:00'}),login.cookie)).text,/"booking"/);
+ const followingDay=(await page('/?giorno=2099-02-01',viewer.cookie)).text;assert.ok(followingDay.includes('Overnight'));assert.ok(followingDay.includes('dal giorno prima'));
+ const feb=(await page('/gestione/eventi?mese=2099-02',viewer.cookie)).text;assert.ok(feb.includes('Overnight'));assert.ok(feb.includes('(+1 giorno)'));
+ const febPNG=await fetch(base+'/gestione/eventi/calendario.png?mese=2099-02',{headers:{cookie:viewer.cookie}});assert.equal(febPNG.status,200);await writeFile('/private/tmp/cva-overnight-test.png',Buffer.from(await febPNG.arrayBuffer()));
+ assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-02',name:'Midnight end',start:'20:00',end:'00:00'}),login.cookie)).text,/"booking"/);
+ assert.ok(!(await page('/?giorno=2099-02-03',viewer.cookie)).text.includes('Midnight end'));
  if (process.env.CVA_VISUAL_CHECK === '1') { console.log('Visual test ready: events_test replaced by Alessio / test-only on port 3391'); await new Promise(resolve => process.once('SIGINT',resolve)); }
 
  console.log('PASS: migration idempotency, preserved credentials, roles, overlaps, concurrent conflicts, deposits, readonly forged actions, availability and PNG exports');

@@ -16,7 +16,7 @@ export type Booking = {
   deposit_cents: number;
 };
 
-export async function getBookings(month?: string, kind: BookingKind = "campino") {
+export async function getBookings(month?: string, kind: BookingKind = "campino", includeCarryover = false) {
   const table = kind === "eventi" ? "events" : "bookings";
   const columns = kind === "eventi"
     ? "id, booked_date::text AS day, name, event_type, amount_cents, paid_at IS NOT NULL AS paid, phone, description, start_time::text, end_time::text, deposit_cents, cleaning_booked"
@@ -24,7 +24,7 @@ export async function getBookings(month?: string, kind: BookingKind = "campino")
   const result = month
     ? await db().query<Booking>(
         `SELECT ${columns} FROM ${table}
-         WHERE booked_date >= $1::date AND booked_date < $1::date + interval '1 month' ORDER BY booked_date, start_time NULLS FIRST, id`,
+         WHERE (booked_date >= $1::date ${kind === "eventi" && includeCarryover ? "OR (booked_date = $1::date - 1 AND end_time < start_time AND end_time > time '00:00')" : ""}) AND booked_date < $1::date + interval '1 month' ORDER BY booked_date, start_time NULLS FIRST, id`,
         [`${month}-01`],
       )
     : await db().query<Booking>(`SELECT ${columns} FROM ${table} ORDER BY booked_date, start_time NULLS FIRST, id`);

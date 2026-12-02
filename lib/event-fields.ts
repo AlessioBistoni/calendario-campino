@@ -14,5 +14,5 @@ export function eventFinance(form: FormData) {
   return { amount, deposit, paid: paid === "yes", cleaning: cleaning === "yes" };
 }
 export function validTimes(start: string, end: string) {
-  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start) && /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(end) && start < end;
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(start) && /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(end) && start !== end;
 }
