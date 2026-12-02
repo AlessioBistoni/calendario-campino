@@ -21,9 +21,8 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
   const month = typeof mese === "string" && validMonth(mese) ? mese : currentMonth;
   const previous = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
-  const displayedBookings = await getBookings(month, kind, true);
-  const bookings = displayedBookings.filter(booking => booking.day.slice(0,7) === month);
-  const byDay = bookingsByDay(displayedBookings);
+  const bookings = await getBookings(month, kind);
+  const byDay = bookingsByDay(bookings);
   const sum = totals(bookings);
   const label = formatMonth(month);
 
@@ -88,7 +87,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
         </section>
         <section className="panel list-panel" aria-labelledby="bookings-heading">
           <div className="panel-heading"><h2 id="bookings-heading">Prenotazioni del mese</h2></div>
-          {displayedBookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{displayedBookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} canEdit={canEdit} />)}</ul>
+          {bookings.length ? <ul className={events ? "booking-list event-list" : "booking-list"}>{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} kind={kind} canEdit={canEdit} />)}</ul>
             : <p className="empty-state">Nessuna prenotazione per questo mese.</p>}
         </section>
       </main>

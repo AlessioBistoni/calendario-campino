@@ -17,9 +17,7 @@ export function timeOnDay(event: Timed, day: string) {
 export function bookingsByDay<T extends Timed>(bookings: T[]) {
   const result = new Map<string,T[]>();
   for (const booking of bookings) {
-    const days = [booking.day];
-    if (overnight(booking) && booking.end_time! > "00:00:00") days.push(nextDay(booking.day));
-    for (const day of days) result.set(day, [...(result.get(day) ?? []), booking]);
+    result.set(booking.day, [...(result.get(booking.day) ?? []), booking]);
   }
   return result;
 }

@@ -93,7 +93,8 @@ try{
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-01',start:'02:00',end:'04:00'}),login.cookie)).text,/già prenotato/);
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-01',name:'After night',start:'03:00',end:'05:00'}),login.cookie)).text,/"booking"/);
  const followingDay=(await page('/?giorno=2099-02-01',viewer.cookie)).text;assert.ok(followingDay.includes('Overnight'));assert.ok(followingDay.includes('dal giorno prima'));
- const feb=(await page('/gestione/eventi?mese=2099-02',viewer.cookie)).text;assert.ok(feb.includes('Overnight'));assert.ok(feb.includes('(+1 giorno)'));
+ const feb=(await page('/gestione/eventi?mese=2099-02',viewer.cookie)).text;assert.ok(!feb.includes('Overnight'));
+ const jan=(await page('/gestione/eventi?mese=2099-01',viewer.cookie)).text;assert.ok(jan.includes('20:00–03:00'));assert.ok(jan.includes('(+1 giorno)'));assert.ok(!jan.includes('00:00–03:00 (dal giorno prima)'));
  const febPNG=await fetch(base+'/gestione/eventi/calendario.png?mese=2099-02',{headers:{cookie:viewer.cookie}});assert.equal(febPNG.status,200);await writeFile('/private/tmp/cva-overnight-test.png',Buffer.from(await febPNG.arrayBuffer()));
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-02',name:'Midnight end',start:'20:00',end:'00:00'}),login.cookie)).text,/"booking"/);
  assert.ok(!(await page('/?giorno=2099-02-03',viewer.cookie)).text.includes('Midnight end'));
