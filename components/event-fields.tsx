@@ -8,11 +8,10 @@ export function FinanceFields({ booking }: { booking?: Booking }) {
   const [received, setReceived] = useState(booking && booking.deposit_cents > 0 ? "yes" : "no");
   return <fieldset className="event-finance-fields stack">
     <legend>Prezzo e pagamenti</legend>
-    <label className="field"><span>Prezzo totale (€)</span><input name="amount" type="number" min="0" max="999999.99" step="0.01" required defaultValue={booking ? (booking.amount_cents / 100).toFixed(2) : ""} inputMode="decimal" /></label>
-    <label className="field"><span>Acconto ricevuto?</span><select name="depositReceived" value={received} onChange={event => setReceived(event.target.value)}><option value="no">No</option><option value="yes">Sì</option></select></label>
+    <label className="field"><span>Prezzo totale</span><input name="amount" type="number" min="0" max="999999.99" step="0.01" required defaultValue={booking ? (booking.amount_cents / 100).toFixed(2) : ""} inputMode="decimal" /></label>
+    <label className="field"><span>Acconto</span><select name="depositReceived" value={received} onChange={event => setReceived(event.target.value)}><option value="no">No</option><option value="yes">Sì</option></select></label>
     {received === "yes" && <label className="field"><span>Importo acconto (€)</span><input name="deposit" type="number" min="0.01" max="999999.99" step="0.01" required defaultValue={booking?.deposit_cents ? (booking.deposit_cents / 100).toFixed(2) : ""} inputMode="decimal" /></label>}
-    <label className="field"><span>Pagato interamente?</span><select name="paid" defaultValue={booking?.paid ? "yes" : "no"}><option value="no">No, saldo da pagare</option><option value="yes">Sì, tutto pagato</option></select></label>
-    <small>L’acconto è compreso nel prezzo totale. “Tutto pagato” indica che è stato versato anche il saldo.</small>
+    <label className="field"><span>E' stato pagsto interamente?</span><select name="paid" defaultValue={booking?.paid ? "yes" : "no"}><option value="no">No, solo acconto</option><option value="yes">Sì</option></select></label>
   </fieldset>;
 }
 

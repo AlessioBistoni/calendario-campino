@@ -110,6 +110,7 @@ function BookingRow({ booking, kind, canEdit }: { booking: Booking; kind: Bookin
             <div><dt>Prezzo</dt><dd>{euro(booking.amount_cents)}</dd></div>
             <div><dt>Acconto ricevuto</dt><dd>{booking.deposit_cents > 0 ? `Sì · ${euro(booking.deposit_cents)}` : "No"}</dd></div>
             <div><dt>Pagato interamente</dt><dd>{booking.paid ? "Sì" : "No"}</dd></div>
+            <div><dt>Pulizie prenotate?</dt><dd>{booking.paid ? "Sì" : "No"}</dd></div>
             <div><dt>Saldo da versare</dt><dd>{euro(booking.paid ? 0 : booking.amount_cents - booking.deposit_cents)}</dd></div>
           </dl>
           {canEdit && <><EventTimesForm booking={booking} /><EventFinanceForm booking={booking} /></>}

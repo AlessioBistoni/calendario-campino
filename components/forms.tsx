@@ -60,7 +60,6 @@ function BookingFields({ today, kind, onReset }: { today: string; kind: BookingK
             <label className="field"><span>Ora inizio</span><input type="time" name="start" required /></label>
             <label className="field"><span>Ora fine</span><input type="time" name="end" required /></label>
           </div>
-          <small>Inizio e fine devono essere nella stessa giornata. Non sono ammesse sovrapposizioni.</small>
           <label className="field"><span>Numero di telefono</span><input name="phone" type="tel" autoComplete="tel" required minLength={6} maxLength={30} /></label>
           <label className="field"><span>Descrizione {eventType === "Altro" ? "(obbligatoria)" : "(facoltativa)"}</span><textarea name="description" rows={3} maxLength={2000} required={eventType === "Altro"} /></label>
           <FinanceFields />
