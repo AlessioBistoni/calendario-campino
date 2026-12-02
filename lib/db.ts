@@ -11,7 +11,8 @@ export function db() {
     globalDb.campinoPool = new Pool({
       connectionString: url.toString(),
       max: 3,
-      idleTimeoutMillis: 5_000,
+      keepAlive: true,
+      idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
       allowExitOnIdle: true,
     });

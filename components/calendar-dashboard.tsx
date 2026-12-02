@@ -33,7 +33,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
         <div className="dashboard-heading">
           <h1>{events ? "Gestione eventi" : "Gestione campino"}</h1>
           <div className="dashboard-actions">
-            <a className="button primary" href={events ? `/gestione/anteprima?sezione=eventi&tipo=resoconto&mese=${month}` : "/gestione/bilancio"}><Download size={17} aria-hidden /> {events ? "Scarica resoconto PNG" : "Scarica incassi"}</a>
+            {events ? <Link className="button primary" href={`/gestione/anteprima?sezione=eventi&tipo=resoconto&mese=${month}`}><Download size={17} aria-hidden /> Scarica resoconto PNG</Link> : <a className="button primary" href="/gestione/bilancio"><Download size={17} aria-hidden /> Scarica incassi</a>}
             {canEdit && <Link className="button secondary" href="/gestione/credenziali"><KeyRound size={16} aria-hidden /> Account</Link>}
           </div>
         </div>
@@ -78,7 +78,7 @@ export async function CalendarDashboard({ monthQuery, kind = "campino" }: { mont
             })}
           </div>
           <div className="calendar-export">
-            <a className="button secondary" href={`/gestione/anteprima?sezione=${kind}&mese=${month}`}><Download size={17} aria-hidden /> Scarica calendario PNG</a>
+            <Link className="button secondary" href={`/gestione/anteprima?sezione=${kind}&mese=${month}`}><Download size={17} aria-hidden /> Scarica calendario PNG</Link>
           </div>
           {!events && <div className="legend">
             <span className="paid"><span className="dot" /> Pagato</span>
@@ -113,7 +113,7 @@ function BookingRow({ booking, kind, canEdit }: { booking: Booking; kind: Bookin
             <div><dt>Pulizie prenotate?</dt><dd>{booking.cleaning_booked ? "Sì" : "No"}</dd></div>
             <div><dt>Saldo da versare</dt><dd>{euro(booking.paid ? 0 : booking.amount_cents - booking.deposit_cents)}</dd></div>
           </dl>
-          {canEdit && <><EventTimesForm booking={booking} /><EventFinanceForm booking={booking} /></>}
+          {canEdit && <><EventTimesForm booking={{ id: booking.id, start_time: booking.start_time, end_time: booking.end_time }} /><EventFinanceForm booking={{ id: booking.id, amount_cents: booking.amount_cents, deposit_cents: booking.deposit_cents, paid: booking.paid, cleaning_booked: booking.cleaning_booked }} /></>}
         </>}
       </div>
       {kind === "campino" && (

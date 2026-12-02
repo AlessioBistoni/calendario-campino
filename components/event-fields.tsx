@@ -4,7 +4,10 @@ import { updateEventFinance, updateMemberRole, updateEventTimes } from "@/app/ac
 import type { Booking } from "@/lib/bookings";
 import { euro } from "@/lib/dates";
 
-export function FinanceFields({ booking }: { booking?: Booking }) {
+type FinanceBooking = Pick<Booking, "id" | "amount_cents" | "deposit_cents" | "paid" | "cleaning_booked">;
+type TimedBooking = Pick<Booking, "id" | "start_time" | "end_time">;
+
+export function FinanceFields({ booking }: { booking?: FinanceBooking }) {
   const [received, setReceived] = useState(booking && booking.deposit_cents > 0 ? "yes" : "no");
   return <fieldset className="event-finance-fields stack">
     <legend>Prezzo e pagamenti</legend>
@@ -16,7 +19,7 @@ export function FinanceFields({ booking }: { booking?: Booking }) {
   </fieldset>;
 }
 
-export function EventFinanceForm({ booking }: { booking: Booking }) {
+export function EventFinanceForm({ booking }: { booking: FinanceBooking }) {
   const [state, action, pending] = useActionState(updateEventFinance.bind(null, booking.id), {});
   return <details className="event-finance-edit"><summary>Modifica pagamenti e pulizie</summary><form className="stack" action={action}>
     <FinanceFields key={`${booking.amount_cents}-${booking.deposit_cents}-${booking.paid}-${booking.cleaning_booked}`} booking={booking} />
@@ -31,12 +34,12 @@ export function RoleForm({ id, role }: { id: string; role: string }) {
   return <form action={action} className="stack"><label className="field"><span>Ruolo</span><select name="role" defaultValue={role}><option value="admin">Amministratore</option><option value="viewer">Normale · sola lettura</option></select></label><button className="button secondary" disabled={pending}>Salva ruolo</button>{state.error && <p role="alert">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}</form>;
 }
 
-export function EventTimesForm({booking}: {booking: Booking}) {
+export function EventTimesForm({booking}: {booking: TimedBooking}) {
   const [state, action, pending] = useActionState(updateEventTimes.bind(null,booking.id), {});
   return <details className="event-finance-edit"><summary>Modifica orario</summary><form action={action} className="stack"><EventTimeFields booking={booking} />{state.error && <p role="alert">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}<button className="button secondary" disabled={pending}>Salva orario</button></form></details>;
 }
 
-export function EventTimeFields({ booking }: { booking?: Booking }) {
+export function EventTimeFields({ booking }: { booking?: TimedBooking }) {
   const [start,setStart] = useState(booking?.start_time?.slice(0,5) ?? "");
   const [end,setEnd] = useState(booking?.end_time?.slice(0,5) ?? "");
   return <><div className="event-time-fields">

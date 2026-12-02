@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,7 +13,8 @@ export function digest(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
-export async function currentAccount() {
+// Deduplicate only within one render; actions and future requests recheck the database.
+export const currentAccount = cache(async function currentAccount() {
   const token = (await cookies()).get(cookieName)?.value;
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const result = await db().query<Account>(
@@ -22,7 +24,7 @@ export async function currentAccount() {
     [digest(token)],
   );
   return result.rows[0] ?? null;
-}
+});
 
 export async function requireAccount() {
   const account = await currentAccount();

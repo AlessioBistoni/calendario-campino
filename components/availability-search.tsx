@@ -1,6 +1,7 @@
 import { timeOnDay } from "@/lib/event-times";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import Form from "next/form";
+import { SearchButton } from "./search-button";
 import { db } from "@/lib/db";
 import { formatDay, validDate } from "@/lib/dates";
 import { requireAccount } from "@/lib/auth";
@@ -17,10 +18,10 @@ export async function AvailabilitySearch({ day }: { day?: string }) {
   return <section className="availability-search" aria-labelledby="availability-title">
     <h2 id="availability-title">Cerca disponibilità</h2>
     <p>Scegli una data per vedere se Campino e CVA sono liberi e cosa è prenotato.</p>
-    <form action="/" method="get" className="availability-search-form">
+    <Form action="/" scroll={false} className="availability-search-form">
       <label className="field"><span>Data da cercare</span><input key={day ?? "empty"} type="date" name="giorno" required max="9999-12-31" defaultValue={valid ? day : ""} /></label>
-      <button className="button primary" type="submit"><Search size={17} aria-hidden /> Cerca</button>
-    </form>
+      <SearchButton />
+    </Form>
     {day && !valid && <p className="form-error" role="alert">Inserisci una data valida.</p>}
     {valid && campino && cva && <div className="availability-results" aria-live="polite">
       <h3>{formatDay(day!)}</h3>

@@ -90,3 +90,8 @@ ALTER TABLE events ADD CONSTRAINT events_no_overlap EXCLUDE USING gist (
   tsrange(booked_date + coalesce(start_time,time '00:00'),
     booked_date + coalesce(end_time,time '24:00') + CASE WHEN end_time < start_time THEN interval '1 day' ELSE interval '0 days' END, '[)') WITH &&
 );
+
+-- Date lookup and monthly ordering, plus bounded cleanup scans during sign-in.
+CREATE INDEX IF NOT EXISTS events_date_time_idx ON events (booked_date, start_time ASC NULLS FIRST, id);
+CREATE INDEX IF NOT EXISTS sessions_expiry_idx ON sessions (expires_at);
+CREATE INDEX IF NOT EXISTS login_limits_window_idx ON login_limits (window_started_at);

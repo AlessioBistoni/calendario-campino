@@ -98,6 +98,27 @@ try{
  const febPNG=await fetch(base+'/gestione/eventi/calendario.png?mese=2099-02',{headers:{cookie:viewer.cookie}});assert.equal(febPNG.status,200);await writeFile('/private/tmp/cva-overnight-test.png',Buffer.from(await febPNG.arrayBuffer()));
  assert.match((await action('/eventi','Prenota evento',make({day:'2099-02-02',name:'Midnight end',start:'20:00',end:'00:00'}),login.cookie)).text,/"booking"/);
  assert.ok(!(await page('/?giorno=2099-02-03',viewer.cookie)).text.includes('Midnight end'));
+
+ if (process.env.PERF_OUTPUT) {
+   await client.query("UPDATE events SET description=repeat('Descrizione evento ',100)");
+   const measurements = {};
+   for (const path of ['/', '/?giorno=2099-01-11', '/gestione/eventi?mese=2099-01']) {
+     const timings=[];let bytes=0;
+     for(let i=0;i<6;i++){const start=performance.now();const result=await page(path,login.cookie);const elapsed=performance.now()-start;if(i)timings.push(elapsed);bytes=Buffer.byteLength(result.text);}
+     measurements[path]={medianMs:Number(timings.sort((a,b)=>a-b)[2].toFixed(1)),htmlBytes:bytes};
+   }
+   const pngTimes=[];
+   for(let i=0;i<4;i++){const start=performance.now();const r=await fetch(base+'/gestione/eventi/calendario.png?mese=2099-01',{headers:{cookie:login.cookie}});assert.equal(r.status,200);await r.arrayBuffer();pngTimes.push(Number((performance.now()-start).toFixed(1)));}
+   measurements.pngRequestsMs=pngTimes;
+   await client.query("CREATE TEMP TABLE archive_benchmark AS SELECT gen_random_uuid() AS id, date '2100-01-01'+n AS booked_date, time '10:00' AS start_time, 'Evento'::text AS name FROM generate_series(0,29999) n");
+   await client.query('ANALYZE archive_benchmark');
+   const query="EXPLAIN (ANALYZE, FORMAT JSON) SELECT * FROM archive_benchmark WHERE booked_date >= date '2140-01-01' AND booked_date < date '2140-02-01' ORDER BY booked_date, start_time NULLS FIRST, id";
+   const before=(await client.query(query)).rows[0]['QUERY PLAN'][0];
+   await client.query('CREATE INDEX ON archive_benchmark(booked_date,start_time ASC NULLS FIRST,id)');
+   const after=(await client.query(query)).rows[0]['QUERY PLAN'][0];
+   measurements.archiveQuery={rows:30000,beforeMs:before['Execution Time'],afterMs:after['Execution Time'],beforePlan:before.Plan,afterPlan:after.Plan};
+   await writeFile(process.env.PERF_OUTPUT,JSON.stringify(measurements,null,2));
+ }
  if (process.env.CVA_VISUAL_CHECK === '1') { console.log('Visual test ready: events_test replaced by Alessio / test-only on port 3391'); await new Promise(resolve => process.once('SIGINT',resolve)); }
 
  console.log('PASS: migration idempotency, preserved credentials, roles, overlaps, concurrent conflicts, deposits, readonly forged actions, availability and PNG exports');
