@@ -79,3 +79,5 @@ DO $$ BEGIN
     ALTER TABLE events ADD CONSTRAINT events_no_overlap EXCLUDE USING gist (tsrange(booked_date + coalesce(start_time, time '00:00'), booked_date + coalesce(end_time, time '24:00'), '[)') WITH &&);
   END IF;
 END $$;
+
+ALTER TABLE events ADD COLUMN IF NOT EXISTS cleaning_booked boolean NOT NULL DEFAULT false;

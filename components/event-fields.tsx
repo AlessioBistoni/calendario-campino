@@ -11,14 +11,15 @@ export function FinanceFields({ booking }: { booking?: Booking }) {
     <label className="field"><span>Prezzo totale</span><input name="amount" type="number" min="0" max="999999.99" step="0.01" required defaultValue={booking ? (booking.amount_cents / 100).toFixed(2) : ""} inputMode="decimal" /></label>
     <label className="field"><span>Acconto</span><select name="depositReceived" value={received} onChange={event => setReceived(event.target.value)}><option value="no">No</option><option value="yes">Sì</option></select></label>
     {received === "yes" && <label className="field"><span>Importo acconto (€)</span><input name="deposit" type="number" min="0.01" max="999999.99" step="0.01" required defaultValue={booking?.deposit_cents ? (booking.deposit_cents / 100).toFixed(2) : ""} inputMode="decimal" /></label>}
-    <label className="field"><span>E' stato pagsto interamente?</span><select name="paid" defaultValue={booking?.paid ? "yes" : "no"}><option value="no">No, solo acconto</option><option value="yes">Sì</option></select></label>
+    <label className="field"><span>È stato pagato interamente?</span><select name="paid" defaultValue={booking?.paid ? "yes" : "no"}><option value="no">No, saldo da pagare</option><option value="yes">Sì</option></select></label>
+    <label className="field"><span>Pulizie prenotate?</span><select name="cleaning" defaultValue={booking?.cleaning_booked ? "yes" : "no"}><option value="no">No</option><option value="yes">Sì</option></select></label>
   </fieldset>;
 }
 
 export function EventFinanceForm({ booking }: { booking: Booking }) {
   const [state, action, pending] = useActionState(updateEventFinance.bind(null, booking.id), {});
-  return <details className="event-finance-edit"><summary>Modifica prezzo / acconto / pagamento</summary><form className="stack" action={action}>
-    <FinanceFields key={`${booking.amount_cents}-${booking.deposit_cents}-${booking.paid}`} booking={booking} />
+  return <details className="event-finance-edit"><summary>Modifica pagamenti e pulizie</summary><form className="stack" action={action}>
+    <FinanceFields key={`${booking.amount_cents}-${booking.deposit_cents}-${booking.paid}-${booking.cleaning_booked}`} booking={booking} />
     <p>Saldo attuale da versare: {euro(booking.paid ? 0 : booking.amount_cents - booking.deposit_cents)}</p>
     {state.error && <p role="alert" className="form-error">{state.error}</p>}{state.success && <p role="status">{state.success}</p>}
     <button className="button primary" disabled={pending}>{pending ? "Salvataggio…" : "Salva pagamenti"}</button>

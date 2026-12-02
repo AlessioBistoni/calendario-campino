@@ -7,6 +7,7 @@ export type Booking = {
   name: string;
   amount_cents: number;
   paid: boolean;
+  cleaning_booked: boolean;
   event_type: EventType | null;
   phone: string;
   description: string;
@@ -18,8 +19,8 @@ export type Booking = {
 export async function getBookings(month?: string, kind: BookingKind = "campino") {
   const table = kind === "eventi" ? "events" : "bookings";
   const columns = kind === "eventi"
-    ? "id, booked_date::text AS day, name, event_type, amount_cents, paid_at IS NOT NULL AS paid, phone, description, start_time::text, end_time::text, deposit_cents"
-    : "id, booked_date::text AS day, name, NULL AS event_type, amount_cents, paid_at IS NOT NULL AS paid, '' AS phone, '' AS description, NULL AS start_time, NULL AS end_time, 0 AS deposit_cents";
+    ? "id, booked_date::text AS day, name, event_type, amount_cents, paid_at IS NOT NULL AS paid, phone, description, start_time::text, end_time::text, deposit_cents, cleaning_booked"
+    : "id, booked_date::text AS day, name, NULL AS event_type, amount_cents, paid_at IS NOT NULL AS paid, '' AS phone, '' AS description, NULL AS start_time, NULL AS end_time, 0 AS deposit_cents, false AS cleaning_booked";
   const result = month
     ? await db().query<Booking>(
         `SELECT ${columns} FROM ${table}

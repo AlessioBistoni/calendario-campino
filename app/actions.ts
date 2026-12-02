@@ -49,10 +49,10 @@ async function reserve(kind: BookingKind, form: FormData): Promise<FormState> {
   try {
     const result = kind === "eventi"
       ? await db().query(
-          `INSERT INTO events (name, booked_date, event_type, phone, description, start_time, end_time, amount_cents, deposit_cents, paid_at)
-           SELECT $1, $2::date, $3, $6, $7, $8::time, $9::time, $10, $11, CASE WHEN $12 THEN now() ELSE NULL END
+          `INSERT INTO events (name, booked_date, event_type, phone, description, start_time, end_time, amount_cents, deposit_cents, paid_at, cleaning_booked)
+           SELECT $1, $2::date, $3, $6, $7, $8::time, $9::time, $10, $11, CASE WHEN $12 THEN now() ELSE NULL END, $13
            FROM accounts WHERE id = $4 AND revision = $5 AND access_role='admin'`,
-          [name, day, eventType, account.id, account.revision, phone, description, start, end, finance!.amount, finance!.deposit, finance!.paid],
+          [name, day, eventType, account.id, account.revision, phone, description, start, end, finance!.amount, finance!.deposit, finance!.paid, finance!.cleaning],
         )
       : await db().query(
           `INSERT INTO bookings (name, booked_date)
@@ -226,10 +226,10 @@ export async function updateEventFinance(id: string, _state: FormState, form: Fo
   const account = await requireAdmin();
   const finance = eventFinance(form);
   if (!finance || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return { error: "Controlla prezzo e acconto. L’acconto non può superare il prezzo." };
-  const result = await db().query(`UPDATE events SET amount_cents=$2, deposit_cents=$3, paid_at=CASE WHEN $4 THEN coalesce(paid_at,now()) ELSE NULL END WHERE id=$1 AND EXISTS (SELECT 1 FROM accounts WHERE id=$5 AND revision=$6 AND access_role='admin')`, [id, finance.amount, finance.deposit, finance.paid, account.id, account.revision]);
+  const result = await db().query(`UPDATE events SET amount_cents=$2, deposit_cents=$3, cleaning_booked=$7, paid_at=CASE WHEN $4 THEN coalesce(paid_at,now()) ELSE NULL END WHERE id=$1 AND EXISTS (SELECT 1 FROM accounts WHERE id=$5 AND revision=$6 AND access_role='admin')`, [id, finance.amount, finance.deposit, finance.paid, account.id, account.revision, finance.cleaning]);
   if (!result.rowCount) return { error: "Prenotazione non disponibile." };
   revalidatePath("/gestione/eventi");
-  return { success: "Prezzo e pagamenti aggiornati." };
+  return { success: "Prezzo, pagamenti e pulizie aggiornati." };
 }
 
 export async function updateMemberRole(id: string, _state: FormState, form: FormData): Promise<FormState> {

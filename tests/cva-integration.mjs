@@ -43,7 +43,7 @@ try{
  for(let i=0;i<100;i++){try{await page('/accesso');break;}catch{await new Promise(r=>setTimeout(r,100));}}
  const login=await action('/accesso','Accedi',{username:'Alessio',password:'test-only'});assert.ok(login.cookie);
  const viewer=await action('/accesso','Accedi',{username:'Gianluca',password:'test-only'});assert.ok(viewer.cookie);
- const make=(extra={})=>({name:'Test event',day:'2099-01-11',eventType:'Compleanno',phone:'+39 333 1234567',description:'Test',start:'09:00',end:'12:00',amount:'200',depositReceived:'yes',deposit:'50',paid:'no',...extra});
+ const make=(extra={})=>({name:'Test event',day:'2099-01-11',eventType:'Compleanno',phone:'+39 333 1234567',description:'Test',start:'09:00',end:'12:00',amount:'200',depositReceived:'yes',deposit:'50',paid:'no',cleaning:'yes',...extra});
  assert.match((await action('/eventi','Prenota evento',make(),login.cookie)).text,/"booking"/);
  assert.match((await action('/eventi','Prenota evento',make({name:'Adjacent',start:'12:00',end:'14:00'}),login.cookie)).text,/"booking"/);
  assert.match((await action('/eventi','Prenota evento',make({start:'11:00',end:'13:00'}),login.cookie)).text,/già prenotato/);
@@ -67,9 +67,12 @@ try{
  assert.ok(!(await page('/eventi',login.cookie)).text.includes('Disponibilità CVA'));
  const availability=await fetch(base+'/gestione/eventi/disponibilita?giorno=2099-01-11',{headers:{cookie:viewer.cookie}});assert.equal((await availability.json()).length,2);
  assert.equal((await page('/gestione/eventi/disponibilita?giorno=2099-01-11')).response.headers.get('location'),'/accesso');
- assert.match((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'yes',deposit:'75',paid:'no'},login.cookie)).text,/aggiornati/);
- const updated=(await client.query("SELECT * FROM events WHERE name='Existing event'")).rows[0];assert.equal(updated.deposit_cents,7500);assert.equal(updated.paid_at,null);
- assert.equal((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'no',paid:'yes'},login.cookie,viewer.cookie)).status,500);
+ assert.match((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'yes',deposit:'75',paid:'no',cleaning:'yes'},login.cookie)).text,/aggiornati/);
+ const updated=(await client.query("SELECT * FROM events WHERE name='Existing event'")).rows[0];assert.equal(updated.deposit_cents,7500);assert.equal(updated.paid_at,null);assert.equal(updated.cleaning_booked,true);
+ assert.match((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'no',paid:'yes',cleaning:'no'},login.cookie)).text,/aggiornati/);
+ const independent=(await client.query('SELECT paid_at IS NOT NULL AS paid, cleaning_booked FROM events WHERE id=$1',[updated.id])).rows[0];assert.equal(independent.paid,true);assert.equal(independent.cleaning_booked,false);
+ await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'yes',deposit:'75',paid:'no',cleaning:'yes'},login.cookie);
+ assert.equal((await action(dashboard,'Salva pagamenti',{amount:'200',depositReceived:'no',paid:'yes',cleaning:'no'},login.cookie,viewer.cookie)).status,500);
  assert.equal((await client.query('SELECT deposit_cents FROM events WHERE id=$1',[updated.id])).rows[0].deposit_cents,7500);
  const first=(await client.query("SELECT id FROM events WHERE name='Existing event'")).rows[0];
  assert.match((await action(dashboard,'Salva orario',{start:'15:00',end:'18:00'},login.cookie)).text,/aggiornato/);
